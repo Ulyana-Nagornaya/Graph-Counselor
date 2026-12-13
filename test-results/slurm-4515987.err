@@ -1,0 +1,32 @@
+[WARNING][2026-11-15 01:12:27.249] redis_rate_limiter.py:21 [t:139678245812032]: No redis installed, RedisRateLimiter unavailable. Ignore this warning if you don't need to use qianfan SDK in distribution environment
+INFO:accelerate.utils.modeling:We will use 90% of the memory on device 0 for storing the model, and 10% for the buffer to avoid OOM. You can set `max_memory` in to a higher value to use more memory (at your own risk).
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:35<01:46, 35.58s/it]Loading checkpoint shards:  50%|█████     | 2/4 [01:10<01:10, 35.16s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [01:45<00:35, 35.02s/it]Loading checkpoint shards: 100%|██████████| 4/4 [02:17<00:00, 33.90s/it]Loading checkpoint shards: 100%|██████████| 4/4 [02:17<00:00, 34.37s/it]
+INFO:GraphAgent:Loading the graph...
+INFO:tools.retriever:Initializing retriever
+INFO:sentence_transformers.SentenceTransformer:Load pretrained SentenceTransformer: /scratch/ws/vvpozdnyakov-graph_counselor/models/all-mpnet-base-v2
+INFO:sentence_transformers.SentenceTransformer:Use pytorch device: cuda
+INFO:tools.retriever:loading text for Anatomy
+  0%|          | 0/402 [00:00<?, ?it/s]100%|██████████| 402/402 [00:00<00:00, 768509.67it/s]
+INFO:tools.retriever:loading text for Biological_Process
+  0%|          | 0/11381 [00:00<?, ?it/s]100%|██████████| 11381/11381 [00:00<00:00, 855886.79it/s]
+INFO:tools.retriever:loading text for Cellular_Component
+  0%|          | 0/1391 [00:00<?, ?it/s]100%|██████████| 1391/1391 [00:00<00:00, 1009041.31it/s]
+INFO:tools.retriever:loading text for Compound
+  0%|          | 0/1552 [00:00<?, ?it/s]100%|██████████| 1552/1552 [00:00<00:00, 798425.10it/s]
+INFO:tools.retriever:loading text for Disease
+  0%|          | 0/137 [00:00<?, ?it/s]100%|██████████| 137/137 [00:00<00:00, 760078.90it/s]
+INFO:tools.retriever:loading text for Gene
+  0%|          | 0/20945 [00:00<?, ?it/s]100%|██████████| 20945/20945 [00:00<00:00, 814018.56it/s]
+INFO:tools.retriever:loading text for Molecular_Function
+  0%|          | 0/2884 [00:00<?, ?it/s]100%|██████████| 2884/2884 [00:00<00:00, 1076572.87it/s]
+INFO:tools.retriever:loading text for Pathway
+  0%|          | 0/1822 [00:00<?, ?it/s]100%|██████████| 1822/1822 [00:00<00:00, 818028.46it/s]
+INFO:tools.retriever:loading text for Pharmacologic_Class
+  0%|          | 0/345 [00:00<?, ?it/s]100%|██████████| 345/345 [00:00<00:00, 1117401.45it/s]
+INFO:tools.retriever:loading text for Side_Effect
+  0%|          | 0/5734 [00:00<?, ?it/s]100%|██████████| 5734/5734 [00:00<00:00, 1129591.81it/s]
+INFO:tools.retriever:loading text for Symptom
+  0%|          | 0/438 [00:00<?, ?it/s]100%|██████████| 438/438 [00:00<00:00, 1074959.13it/s]
+INFO:tools.retriever:Initialize the index...
+  0%|          | 0/1 [00:00<?, ?it/s]You seem to be using the pipelines sequentially on GPU. In order to maximize efficiency please use a dataset
+100%|██████████| 1/1 [02:50<00:00, 170.95s/it]100%|██████████| 1/1 [02:50<00:00, 170.95s/it]

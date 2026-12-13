@@ -59,11 +59,28 @@ class GraphAgent_Plan_Reflect_vllm:
         self.llm_version = args.llm_version
         self.eval_llm_version = args.eval_llm_version
         self.reflect_version = args.reflect_version
+        self.llm_way = args.llm_way
         self.reflect_prompt_way = args.reflect_prompt
         self.compound_strategy = args.compound_strategy
 
         self.judge_correct = args.judge_correct
-        if args.llm_version in ['gpt-3.5-turbo', 'gpt-4', 'gpt-3.5-turbo-1106', 'gpt-3.5-turbo-16k']:
+        self.llm_model = None
+        if self.llm_way == "transformer":
+            model_name = os.path.basename(os.path.normpath(args.llm_version))
+            if model_name != "Qwen2.5-7B-Instruct":
+                raise ValueError("Transformer plan/reflection currently supports only a local Qwen2.5-7B-Instruct model.")
+            if self.eval_llm_version != "Qwen2.5-7B-Instruct" or self.reflect_version != "Qwen2.5-7B-Instruct":
+                raise ValueError("Transformer generation, reflection, and judge roles must all use Qwen2.5-7B-Instruct.")
+
+            self.enc = AutoTokenizer.from_pretrained(args.llm_version, trust_remote_code=True)
+            self.llm_model = AutoModelForCausalLM.from_pretrained(
+                args.llm_version,
+                torch_dtype=torch.float16,
+                trust_remote_code=True,
+                device_map="auto",
+            )
+            self.enc2 = self.enc
+        elif args.llm_version in ['gpt-3.5-turbo', 'gpt-4', 'gpt-3.5-turbo-1106', 'gpt-3.5-turbo-16k']:
             self.enc = tiktoken.encoding_for_model("text-davinci-003")
         elif args.llm_version in ["../model/Llama-2-13b-chat-hf", "../model/Mixtral-8x7B-Instruct-v0.1", '../model/Meta-Llama-3.1-70B-Instruct', '../model/Meta-Llama-3.1-70B-Instruct-GPTQ-INT4', '../model/Qwen2.5-72B-Instruct', '../model/Qwen2.5-72B-Instruct-GPTQ-Int4']:
             self.enc = AutoTokenizer.from_pretrained(args.llm_version, use_auth_token=True)
@@ -78,7 +95,8 @@ class GraphAgent_Plan_Reflect_vllm:
         else:
             raise ValueError("The given llm_version is not correct.")
         
-        self.enc2 = AutoTokenizer.from_pretrained("../model/Qwen2.5-7B-Instruct", trust_remote_code=True)
+        if self.llm_way != "transformer":
+            self.enc2 = AutoTokenizer.from_pretrained("../model/Qwen2.5-7B-Instruct", trust_remote_code=True)
         
         self.reflexion_strategy =args.reflexion_strategy
         self.max_reflect =args.max_reflect
@@ -252,7 +270,44 @@ class GraphAgent_Plan_Reflect_vllm:
         self.idd = []
         self.step_n += 1
 
+    def _generate_transformer(self, prompt: str, max_new_tokens: int, temperature: float, top_p: float) -> str:
+        if self.llm_model is None:
+            raise RuntimeError("The Transformers model has not been initialized.")
+
+        model_limit = getattr(self.llm_model.config, "max_position_embeddings", 32768)
+        input_limit = model_limit - max_new_tokens
+        if input_limit <= 0:
+            raise ValueError("max_new_tokens must be smaller than the model context length.")
+
+        model_inputs = self.enc(
+            prompt,
+            return_tensors="pt",
+            truncation=True,
+            max_length=input_limit,
+        )
+        input_device = self.llm_model.get_input_embeddings().weight.device
+        model_inputs = {name: tensor.to(input_device) for name, tensor in model_inputs.items()}
+        generation_args = {
+            "max_new_tokens": max_new_tokens,
+            "do_sample": temperature > 0,
+            "pad_token_id": self.enc.pad_token_id if self.enc.pad_token_id is not None else self.enc.eos_token_id,
+            "eos_token_id": self.enc.eos_token_id,
+        }
+        if temperature > 0:
+            generation_args["temperature"] = temperature
+            generation_args["top_p"] = top_p
+
+        with torch.inference_mode():
+            generated = self.llm_model.generate(**model_inputs, **generation_args)
+
+        prompt_length = model_inputs["input_ids"].shape[1]
+        return self.enc.decode(generated[0][prompt_length:], skip_special_tokens=True)
+
     def prompt_agent(self) -> str:
+        if self.llm_way == "transformer":
+            prompt = self._build_agent_prompt()[1].content
+            response = self._generate_transformer(prompt, 512, 0.7, 0.9)
+            return Qwen_format_step(response, prompt)
         if self.llm_version in ['gpt-3.5-turbo', 'gpt-4', 'gpt-3.5-turbo-1106', 'gpt-3.5-turbo-16k']:
             return gpt_format_step(self.llm(self._build_agent_prompt()))
         elif self.llm_version in ["../model/Llama-2-13b-chat-hf"]:# 4096 tokens limit
@@ -474,6 +529,17 @@ class GraphAgent_Plan_Reflect_vllm:
     def is_correct_LLM(self) -> bool:
         if self.answer=="":
             return False
+        if self.llm_way == "transformer":
+            prompt = truncate_scratchpad3(
+                truncate_scratchpad(self._build_eval_prompt()[1].content, self.enc2, 30000),
+                self.enc2,
+                30000,
+            )
+            response = self._generate_transformer(prompt, 256, 0.3, 1.0)
+            print('*******************************************************************')
+            print(f'mid_ans: {response}')
+            print('*******************************************************************')
+            return eval_format_step(response)
         payload = {
         "model": self.eval_llm_version,
         "prompt": truncate_scratchpad3(truncate_scratchpad(self._build_eval_prompt()[1].content,self.enc2,30000),self.enc2,30000),
@@ -526,6 +592,10 @@ class GraphAgent_Plan_Reflect_vllm:
         print(self.reflections_str)
 
     def prompt_reflection(self) -> str:
+        if self.llm_way == "transformer":
+            prompt = self._build_reflection_prompt()[1].content
+            response = self._generate_transformer(prompt, 1024, 0.7, 0.9)
+            return reflect_format_step(response)
         if self.reflect_version in ['gpt-3.5-turbo', 'gpt-4', 'gpt-3.5-turbo-1106', 'gpt-3.5-turbo-16k']:
             return gpt_format_step(self.llm(self._build_reflection_prompt()))
         elif self.reflect_version in ["Llama-2-13b-chat-hf"] :
@@ -847,13 +917,10 @@ def qwen70_format_step(step: str,content:str) -> str:
     return new_step.strip()
 
 def eval_format_step(step: str) -> bool: 
-    match = re.search(r'Judgment:\s*\[(.*?)\]', step)
-    if match:
-        content = match.group(1)
-        result = content != "No" 
-    else:
-        result = True
-    return result
+    match = re.search(r'Judgment:\s*\[(Yes|No)\]', step, re.IGNORECASE)
+    if not match:
+        raise ValueError(f"Judge returned an unrecognized response: {step!r}")
+    return match.group(1).lower() == "yes"
 
 def reflect_format_step(step:str) -> str:
     end_marker = "END OF REFLECTION"

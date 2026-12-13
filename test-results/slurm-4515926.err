@@ -1,0 +1,17 @@
+[WARNING][2026-11-15 00:34:52.936] redis_rate_limiter.py:21 [t:139990514947904]: No redis installed, RedisRateLimiter unavailable. Ignore this warning if you don't need to use qianfan SDK in distribution environment
+[WARNING][2026-11-15 00:34:56.208] __init__.py:24 [t:139990514947904]: no pyarrow has been installed. Dataset will run in restrict mode in which some functions may not be available
+[WARNING][2026-11-15 00:34:56.209] __init__.py:24 [t:139990514947904]: no pyarrow has been installed. Dataset will run in restrict mode in which some functions may not be available
+Traceback (most recent call last):
+  File "/home/vvpozdnyakov/graph_rag/Graph-Counselor/Graph-Counselor/scripts/../code/run.py", line 7, in <module>
+    from GraphAgent import GraphAgent
+  File "/home/vvpozdnyakov/graph_rag/Graph-Counselor/Graph-Counselor/code/GraphAgent.py", line 17, in <module>
+    from tools import graph_funcs, retriever
+  File "/home/vvpozdnyakov/graph_rag/Graph-Counselor/Graph-Counselor/code/tools/graph_funcs.py", line 3, in <module>
+    import pandas as pd
+  File "/home/vvpozdnyakov/.conda/envs/graphcounselor/lib/python3.10/site-packages/pandas/__init__.py", line 26, in <module>
+    from pandas.compat import (
+  File "/home/vvpozdnyakov/.conda/envs/graphcounselor/lib/python3.10/site-packages/pandas/compat/__init__.py", line 29, in <module>
+    from pandas.compat.pyarrow import (
+  File "/home/vvpozdnyakov/.conda/envs/graphcounselor/lib/python3.10/site-packages/pandas/compat/pyarrow.py", line 10, in <module>
+    _palv = Version(Version(pa.__version__).base_version)
+AttributeError: module 'pyarrow' has no attribute '__version__'

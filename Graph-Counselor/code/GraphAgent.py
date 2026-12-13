@@ -70,7 +70,7 @@ class GraphAgent:
                 model_kwargs={"torch_dtype": torch.bfloat16},
                 device_map="auto",
             )
-        elif args.llm_version in ["../model/Qwen2.5-7B-Instruct"]:
+        elif os.path.basename(os.path.normpath(args.llm_version)) == "Qwen2.5-7B-Instruct":
             self.config = AutoConfig.from_pretrained(args.llm_version)
             # self.enc = AutoTokenizer.from_pretrained(args.llm_version)
             self.enc = AutoTokenizer.from_pretrained(args.llm_version, trust_remote_code=True)
@@ -290,7 +290,7 @@ class GraphAgent:
             return gemma_format_step(
                 mid_ans,self._build_agent_prompt()[1].content
             )
-        elif self.llm_version in ['../model/Qwen2.5-7B-Instruct']:
+        elif os.path.basename(os.path.normpath(self.llm_version)) == "Qwen2.5-7B-Instruct":
             pad_token_id = self.enc.pad_token_id if self.enc.pad_token_id is not None else self.enc.eos_token_id
             eos_token_id = self.enc.eos_token_id
             mid_ans = self.llm(

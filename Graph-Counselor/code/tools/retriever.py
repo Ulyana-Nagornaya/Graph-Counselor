@@ -39,9 +39,7 @@ class Retriever:
         self.use_gpu = args.faiss_gpu
         self.node_text_keys = args.node_text_keys
         self.model_name = args.embedder_name
-        self.model = sentence_transformers.SentenceTransformer(
-            '../model/all-mpnet-base-v2'
-            )
+        self.model = sentence_transformers.SentenceTransformer(self.model_name)
         self.graph = graph
         self.cache = args.embed_cache
         self.cache_dir = args.embed_cache_dir

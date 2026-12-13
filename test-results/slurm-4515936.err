@@ -1,0 +1,49 @@
+[WARNING][2026-11-15 00:38:13.259] redis_rate_limiter.py:21 [t:139640995686208]: No redis installed, RedisRateLimiter unavailable. Ignore this warning if you don't need to use qianfan SDK in distribution environment
+You are offline and the cache for model files in Transformers v4.22.0 has been updated while your local cache seems to be the one of a previous version. It is very likely that all your calls to any `from_pretrained()` method will fail. Remove the offline mode and enable internet connection to have your cache be updated automatically, then you can go back to offline mode.
+0it [00:00, ?it/s]0it [00:00, ?it/s]
+INFO:accelerate.utils.modeling:We will use 90% of the memory on device 0 for storing the model, and 10% for the buffer to avoid OOM. You can set `max_memory` in to a higher value to use more memory (at your own risk).
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:45<02:15, 45.30s/it]Loading checkpoint shards:  50%|█████     | 2/4 [01:29<01:29, 44.69s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [02:13<00:44, 44.24s/it]Loading checkpoint shards: 100%|██████████| 4/4 [02:54<00:00, 42.87s/it]Loading checkpoint shards: 100%|██████████| 4/4 [02:54<00:00, 43.51s/it]
+INFO:GraphAgent:Loading the graph...
+INFO:tools.retriever:Initializing retriever
+INFO:sentence_transformers.SentenceTransformer:Load pretrained SentenceTransformer: /scratch/ws/vvpozdnyakov-graph_counselor/models/all-mpnet-base-v2
+INFO:sentence_transformers.SentenceTransformer:Use pytorch device: cuda
+INFO:tools.retriever:loading text for Anatomy
+  0%|          | 0/402 [00:00<?, ?it/s]100%|██████████| 402/402 [00:00<00:00, 876812.38it/s]
+INFO:tools.retriever:loading text for Biological_Process
+  0%|          | 0/11381 [00:00<?, ?it/s]100%|██████████| 11381/11381 [00:00<00:00, 1224140.89it/s]
+INFO:tools.retriever:loading text for Cellular_Component
+  0%|          | 0/1391 [00:00<?, ?it/s]100%|██████████| 1391/1391 [00:00<00:00, 1264472.66it/s]
+INFO:tools.retriever:loading text for Compound
+  0%|          | 0/1552 [00:00<?, ?it/s]100%|██████████| 1552/1552 [00:00<00:00, 1377684.62it/s]
+INFO:tools.retriever:loading text for Disease
+  0%|          | 0/137 [00:00<?, ?it/s]100%|██████████| 137/137 [00:00<00:00, 1222595.00it/s]
+INFO:tools.retriever:loading text for Gene
+  0%|          | 0/20945 [00:00<?, ?it/s]100%|██████████| 20945/20945 [00:00<00:00, 1423589.33it/s]
+INFO:tools.retriever:loading text for Molecular_Function
+  0%|          | 0/2884 [00:00<?, ?it/s]100%|██████████| 2884/2884 [00:00<00:00, 1305880.68it/s]
+INFO:tools.retriever:loading text for Pathway
+  0%|          | 0/1822 [00:00<?, ?it/s]100%|██████████| 1822/1822 [00:00<00:00, 1313739.37it/s]
+INFO:tools.retriever:loading text for Pharmacologic_Class
+  0%|          | 0/345 [00:00<?, ?it/s]100%|██████████| 345/345 [00:00<00:00, 1411741.35it/s]
+INFO:tools.retriever:loading text for Side_Effect
+  0%|          | 0/5734 [00:00<?, ?it/s]100%|██████████| 5734/5734 [00:00<00:00, 1345763.48it/s]
+INFO:tools.retriever:loading text for Symptom
+  0%|          | 0/438 [00:00<?, ?it/s]100%|██████████| 438/438 [00:00<00:00, 1365877.44it/s]
+INFO:sentence_transformers.SentenceTransformer:Start multi-process pool on devices: cuda:0
+[WARNING][2026-11-15 00:44:01.648] redis_rate_limiter.py:21 [t:139947277752128]: No redis installed, RedisRateLimiter unavailable. Ignore this warning if you don't need to use qianfan SDK in distribution environment
+INFO:tools.retriever:Initialize the index...
+  0%|          | 0/1 [00:00<?, ?it/s]  0%|          | 0/1 [00:00<?, ?it/s]
+Traceback (most recent call last):
+  File "/home/vvpozdnyakov/graph_rag/Graph-Counselor/Graph-Counselor/scripts/../code/run.py", line 202, in <module>
+    main()
+  File "/home/vvpozdnyakov/graph_rag/Graph-Counselor/Graph-Counselor/scripts/../code/run.py", line 157, in main
+    agent.run(contents[i]['question'], contents[i]['answer'])
+  File "/home/vvpozdnyakov/graph_rag/Graph-Counselor/Graph-Counselor/code/GraphAgent.py", line 119, in run
+    self.step()
+  File "/home/vvpozdnyakov/graph_rag/Graph-Counselor/Graph-Counselor/code/GraphAgent.py", line 124, in step
+    self.scratchpad += ' ' + self.prompt_agent()
+  File "/home/vvpozdnyakov/graph_rag/Graph-Counselor/Graph-Counselor/code/GraphAgent.py", line 315, in prompt_agent
+    raise ValueError("The given llm_version is not correct.")
+ValueError: The given llm_version is not correct.
+/home/vvpozdnyakov/.conda/envs/graphcounselor/lib/python3.10/multiprocessing/resource_tracker.py:224: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
