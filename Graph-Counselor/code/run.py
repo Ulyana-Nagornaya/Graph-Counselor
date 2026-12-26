@@ -31,9 +31,11 @@ parser.add_argument("--openai_api_key", type=str, default="xxx")
 parser.add_argument("--qianfan_ak", type=str, default="xxx")
 parser.add_argument("--qianfan_sk", type=str, default="xxx")
 parser.add_argument("--path", type=str)
+parser.add_argument("--graph_path", type=str, default=None)
 parser.add_argument("--save_file", type=str)
 parser.add_argument("--save_file_first", type=str)
 parser.add_argument("--max_examples", type=int, default=None)
+parser.add_argument("--start_index", type=int, default=0)
 parser.add_argument("--embedder_name", type=str, default="sentence-transformers/all-mpnet-base-v2")
 parser.add_argument("--faiss_gpu", type=bool, default=False)
 parser.add_argument("--embed_cache", type=bool, default=True)
@@ -56,7 +58,7 @@ parser.add_argument("--reflect_prompt", type=str, default="base")
 args = parser.parse_args()
 
 args.embed_cache_dir = args.path
-args.graph_dir = os.path.join(args.path, "graph.json")
+args.graph_dir = args.graph_path or os.path.join(args.path, "graph.json")
 args.data_dir = os.path.join(args.path, "data.json")
 # args.data_dir = os.path.join(args.path, "data_subset.json")
 args.node_text_keys = NODE_TEXT_KEYS[args.dataset]
@@ -80,6 +82,12 @@ def remove_fewshot(prompt: str) -> str:
     suffix = prompt[-1].content.split('(END OF EXAMPLES)')[1]
     return prefix.strip('\n').strip() + '\n' +  suffix.strip('\n').strip()
 
+def graph_evidence(scratchpad: str) -> str:
+    return "\n".join(
+        line for line in scratchpad.splitlines()
+        if line.startswith("Observation ")
+    )
+
 def main():
 
     os.environ["OPENAI_API_KEY"] = args.openai_api_key
@@ -89,10 +97,18 @@ def main():
         contents = []
         for item in jsonlines.Reader(f):
             contents.append(item)
+    if args.start_index < 0:
+        raise ValueError("--start_index must be non-negative.")
     if args.max_examples is not None:
         if args.max_examples < 1:
             raise ValueError("--max_examples must be a positive integer.")
-        contents = contents[:args.max_examples]
+        contents = contents[args.start_index:args.start_index + args.max_examples]
+    else:
+        contents = contents[args.start_index:]
+    if not contents:
+        raise ValueError(
+            f"No biomedical examples found from start index {args.start_index}."
+        )
 
     ####################################################################
     # contents = [contents[80]]
@@ -139,40 +155,57 @@ def main():
         reflect_prompt_base = graph_compound_and_plan_reflect_prompt_base if args.compound_strategy in ["plan_compound", "plan"] else graph_compound_reflect_prompt_base
         reflect_prompt_short_multiple = graph_compound_and_plan_reflect_prompt_short_multiple if args.compound_strategy in ["plan_compound", "plan"] else graph_compound_reflect_prompt_short_multiple
         eval_prompt = graph_compound_and_plan_eval_prompt if args.compound_strategy in ["plan_compound", "plan"] else graph_compound_eval_prompt
+        if args.llm_way != "vllm":
+            raise ValueError("Plan/reflection mode requires llm_way=vllm.")
         agent = GraphAgent_Plan_Reflect_vllm(args, agent_prompt,reflect_prompt, eval_prompt, reflect_prompt_base, reflect_prompt_short_multiple)
 
     unanswered_questions = []
     correct_logs = []
     halted_logs = []
     incorrect_logs = []
-    generated_text = []
-    generated_text_first = [] 
+    processed_count = 0
     correct_round1_logs = []
     correct_round2_logs = []
     correct_round3_logs = []
     correct_round4_logs = []
     correct_round5_logs = []
-    for i in tqdm(range(len(contents))):
-        agent.run(contents[i]['question'], contents[i]['answer'])
-        print(f'Ground Truth Answer: {agent.key}')
-        print('---------')
-        log = f"Question: {contents[i]['question']}\n"
-        log += remove_fewshot(agent._build_agent_prompt()) + f'\nCorrect answer: {agent.key}\n\n' if not args.zero_shot else agent._build_agent_prompt()[-1].content + f'\nCorrect answer: {agent.key}\n\n'
-        with open(os.path.join(logs_dir, str(contents[i]['qid'])+'.txt'), 'w') as f:
-            f.write(log)
+    with open(output_file_path, 'w', encoding='utf-8', buffering=1) as output_file, \
+            open(output_file_path_first, 'w', encoding='utf-8', buffering=1) as output_file_first:
+        writer = jsonlines.Writer(output_file)
+        writer_first = jsonlines.Writer(output_file_first)
+        for i in tqdm(range(len(contents))):
+            item = contents[i]
+            print(f"Processing qid={item['qid']} ({i + 1}/{len(contents)})")
+            agent.run(item['question'], item['answer'])
+            print(f'Ground Truth Answer: {agent.key}')
+            print('---------')
+            log = f"Question: {item['question']}\n"
+            log += remove_fewshot(agent._build_agent_prompt()) + f'\nCorrect answer: {agent.key}\n\n' if not args.zero_shot else agent._build_agent_prompt()[-1].content + f'\nCorrect answer: {agent.key}\n\n'
+            with open(os.path.join(logs_dir, str(item['qid'])+'.txt'), 'w', encoding='utf-8') as f:
+                f.write(log)
 
-        generated_text.append({
-            "qid": contents[i]["qid"],
-            "question": contents[i]["question"],
-            "model_answer": agent.answer,
-            "gt_answer": contents[i]["answer"],
-        })
-        generated_text_first.append({
-            "qid": contents[i]["qid"],
-            "question": contents[i]["question"],
-            "model_answer": getattr(agent, "answer_first", agent.answer),
-            "gt_answer": contents[i]["answer"],
-        })
+            model_answer = agent.answer or ""
+            writer.write({
+                "qid": item["qid"],
+                "question": item["question"],
+                "model_answer": model_answer,
+                "gt_answer": item["answer"],
+                "real_answer": item["answer"],
+                "context": graph_evidence(agent.scratchpad),
+                "trace": agent.scratchpad,
+                "is_answered": bool(model_answer.strip()),
+                "finished": agent.is_finished(),
+            })
+            output_file.flush()
+            writer_first.write({
+                "qid": item["qid"],
+                "question": item["question"],
+                "model_answer": getattr(agent, "answer_first", model_answer),
+                "gt_answer": item["answer"],
+                "real_answer": item["answer"],
+            })
+            output_file_first.flush()
+            processed_count += 1
 
         ## summarize the logs
         # if agent.is_correct():
@@ -195,13 +228,7 @@ def main():
         # else:
         #     raise ValueError('Something went wrong!')
 
-    with jsonlines.open(output_file_path, 'w') as writer:
-        writer.write_all(generated_text)
-
-    with jsonlines.open(output_file_path_first, 'w') as writer:
-        writer.write_all(generated_text_first)
-
-    print(f"Saved {len(generated_text)} answer(s) to {output_file_path}")
+    print(f"Saved {processed_count} answer(s) to {output_file_path}")
     # print(f'Finished Trial {len(contents)}, Correct: {len(correct_logs)}, Correct_round_1:{len(correct_round1_logs)}, Correct_round_2:{len(correct_round2_logs)}, Correct_round_3:{len(correct_round3_logs)}, Correct_round_4:{len(correct_round4_logs)}, Correct_round_5:{len(correct_round5_logs)}, Incorrect: {len(incorrect_logs)}, Halted: {len(halted_logs)}')
     # print('Unanswered questions {}: {}'.format(len(unanswered_questions), unanswered_questions))
 
